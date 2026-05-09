@@ -109,7 +109,7 @@ export default {
   // 获取饰品历史价格数据（用于K线图）
   async getItemPriceHistory(itemId) {
     try {
-      const { data } = await client.get(`/item-price/${itemId}`);
+      const { data } = await client.get(`/item-price-history/${itemId}`);
       return { success: true, data: data.data || [] };
     } catch (err) {
       console.error("获取历史价格失败:", err);
