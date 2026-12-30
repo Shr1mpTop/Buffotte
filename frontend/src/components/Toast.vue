@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <Transition name="toast">
-      <div v-if="visible" class="toast-container" :class="type">
+      <div v-if="visible" class="toast-container" :class="type" :role="type === 'error' ? 'alert' : 'status'">
         <div class="toast-icon">{{ icon }}</div>
         <div class="toast-message">{{ message }}</div>
       </div>
@@ -47,30 +47,29 @@ export default {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 24px;
-  background: rgba(0, 0, 0, 0.95);
-  border: 1px solid rgba(0, 255, 127, 0.3);
-  border-radius: 6px;
-  color: var(--primary-green);
-  font-family: 'Source Code Pro', monospace;
+  padding: 14px 20px;
+  background: var(--raised);
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  color: var(--ink);
+  font-family: var(--font-ui);
   font-size: 14px;
   z-index: 9999;
-  box-shadow: 0 4px 20px rgba(0, 255, 127, 0.2);
-  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 28%);
 }
 
 .toast-container.success {
-  border-color: rgba(0, 255, 127, 0.5);
+  border-color: var(--accent);
 }
 
 .toast-container.error {
-  border-color: rgba(255, 107, 107, 0.5);
-  color: #ff6b6b;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .toast-container.info {
-  border-color: rgba(0, 204, 255, 0.5);
-  color: #00ccff;
+  border-color: var(--info);
+  color: var(--info);
 }
 
 .toast-icon {

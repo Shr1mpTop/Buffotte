@@ -22,24 +22,36 @@ export default {
 </script>
 
 <style>
-:root { --primary-green: #00ff8b; --secondary-green: #8affc9 }
-html,body { width: 100%; height:100%; background:#000; color:var(--primary-green); font-family: 'Source Code Pro', monospace; margin: 0; padding: 0; overflow: hidden; }
-#app { width: 100%; height:100%; overflow: hidden; background: #000; }
-* { box-sizing: border-box; }
+/* 根层仅保留挂载尺寸与滚动约束；token 定义统一在 style.css */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+}
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
 
-/* 页面过渡动画 */
+/* 路由切换：一次轻淡入淡出，位移不超过 4px（§4.2） */
 .page-enter-active,
 .page-leave-active {
-  transition: all 0.3s ease;
+  transition: opacity 0.18s ease;
 }
 
 .page-enter-from {
   opacity: 0;
-  transform: translateX(20px);
+  transform: translateY(4px);
 }
 
 .page-leave-to {
   opacity: 0;
-  transform: translateX(-20px);
 }
 </style>

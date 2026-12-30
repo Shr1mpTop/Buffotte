@@ -1,278 +1,229 @@
-﻿<template>
-  <BootAnimation v-if="showBoot" @complete="onBootDone" />
-  <div v-show="!showBoot" ref="root" class="hq">
-    <!-- Matrix rain canvas -->
-    <canvas ref="matrixCanvas" class="matrix-bg" aria-hidden="true"></canvas>
+<template>
+  <div class="hq">
+    <h1 class="bh-page-title">首页</h1>
 
-    <!-- Scanlines overlay -->
-    <div class="scanlines" aria-hidden="true"></div>
-
-    <!-- HEADER -->
-    <header ref="headerEl" class="hdr">
-      <div class="hdr-prompt">
-        <span class="p-usr">root</span><span class="p-at">@</span
-        ><span class="p-host">buffotte</span><span class="p-sep">:~#&nbsp;</span
-        ><span ref="typedEl" class="p-cmd"></span><span class="p-cur">█</span>
-      </div>
-      <div class="hdr-meta">
-        <span class="hm-dot"></span>
-        SYSTEME ACTIF &nbsp;·&nbsp;
-        {{ user?.username || "ANONYMOUS" }} &nbsp;·&nbsp; {{ sessionTime }}
-      </div>
-    </header>
-
-    <!-- STATS STRIP -->
-    <div ref="stripEl" class="strip">
-      <div class="st-cell">
-        <span class="st-lbl">CPU</span>
-        <div class="st-bar">
-          <div ref="cpuBar" class="st-fill" :style="{ width: sysStats.cpu + '%' }"></div>
+    <!-- 首行：我的追踪 + 查询配额 -->
+    <div class="bh-hero">
+      <section class="bh-card bh-track" aria-labelledby="bh-track-title">
+        <div class="bh-hd">
+          <h2 id="bh-track-title" class="bh-title">我的追踪</h2>
+          <router-link to="/tracking" class="bh-manage">管理追踪</router-link>
         </div>
-        <span class="st-val">{{ sysStats.cpu }}%</span>
-      </div>
-      <div class="st-cell">
-        <span class="st-lbl">MEM</span>
-        <div class="st-bar">
-          <div ref="memBar" class="st-fill" :style="{ width: sysStats.mem + '%' }"></div>
-        </div>
-        <span class="st-val">{{ sysStats.mem }}%</span>
-      </div>
-      <div class="st-cell">
-        <span class="st-lbl">LOAD</span>
-        <div class="st-bar accent">
-          <div ref="netBar" class="st-fill accent" :style="{ width: Math.min(sysStats.load1 / 4 * 100, 100) + '%' }"></div>
-        </div>
-        <span class="st-val" style="color: #00ff41">{{ sysStats.load1 }}</span>
-      </div>
-      <div class="st-cell uptime">
-        <span class="st-lbl">UPTIME</span>
-        <span class="st-val mono">{{ sysStats.uptime }}</span>
-      </div>
-    </div>
-
-    <!-- CARDS -->
-    <div ref="gridEl" class="grid">
-      <!-- 1: System status -->
-      <div ref="c0" class="card">
-        <div class="c-glow"></div>
-        <div class="c-hd">
-          <span class="c-dot"></span>系统状态<span class="badge ok"
-            >ONLINE</span
-          >
-        </div>
-        <div class="c-bd">
-          <div class="kv">
-            <span class="kv-k">▸ 状态</span
-            ><span class="kv-v ok">● ACTIVE</span>
-          </div>
-          <div class="kv">
-            <span class="kv-k">▸ 会话</span
-            ><span class="kv-v">{{ sessionTime }}</span>
-          </div>
-          <div class="prog-group">
-            <div class="pg-row">
-              <span>系统负载</span><span ref="ldNum" class="pg-pct">0%</span>
-            </div>
-            <div class="pg-track"><div ref="ldBar" class="pg-fill"></div></div>
-          </div>
-          <div class="prog-group">
-            <div class="pg-row">
-              <span>安全指数</span><span ref="scNum" class="pg-pct ok">0%</span>
-            </div>
-            <div class="pg-track">
-              <div ref="scBar" class="pg-fill ok"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2: User profile -->
-      <div ref="c1" class="card">
-        <div class="c-glow"></div>
-        <div class="c-hd"><span class="c-dot"></span>用户档案</div>
-        <div class="c-bd profile-bd">
-          <div class="avatar-wrap">
-            <div class="avatar">
-              {{ (user?.username || "A")[0].toUpperCase() }}
-            </div>
-          </div>
-          <div class="pinfo">
-            <div class="pi" v-for="r in pRows" :key="r.k">
-              <span class="pi-k">{{ r.k }}</span>
-              <span class="pi-v">{{ r.v }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3: Quick actions -->
-      <div ref="c2" class="card">
-        <div class="c-glow"></div>
-        <div class="c-hd"><span class="c-dot"></span>快速操作</div>
-        <div class="c-bd">
-          <router-link
-            v-for="a in ACTIONS"
-            :key="a.to"
-            :to="a.to"
-            class="act-btn"
-          >
-            <span class="ab-ic">{{ a.ic }}</span>
-            <span class="ab-txt">{{ a.label }}</span>
-            <span class="ab-arr">→</span>
-          </router-link>
-        </div>
-      </div>
-
-      <!-- 4: Data panel -->
-      <div ref="c3" class="card">
-        <div class="c-glow"></div>
-        <div class="c-hd"><span class="c-dot"></span>数据面板</div>
-        <div class="c-bd data-bd">
+        <div class="bh-bd">
           <template v-if="userDetails">
-            <div class="ring-wrap">
-              <svg class="ring-svg" viewBox="0 0 80 80" width="90" height="90">
-                <circle cx="40" cy="40" r="32" class="ring-bg" />
-                <circle
-                  cx="40"
-                  cy="40"
-                  r="32"
-                  class="ring-track"
-                  :style="{ strokeDashoffset: ringOffset }"
-                />
-              </svg>
-              <div class="ring-center">
-                <span class="ring-n">{{ userDetails.tracked_count }}</span>
-                <span class="ring-d">/ {{ userDetails.track_permit }}</span>
-              </div>
+            <div class="bh-track-nums">
+              <span class="bh-num-main">{{ userDetails.tracked_count }}</span>
+              <span class="bh-num-sep" aria-hidden="true">/</span>
+              <span class="bh-num-sub">{{ userDetails.track_permit }}</span>
             </div>
-            <div class="ring-lbl">追踪饰品</div>
-            <div class="lv-row">
-              <span class="lv-badge">LV.{{ userDetails.level }}</span>
-              <span class="lv-name">{{ userDetails.level_name }}</span>
+            <div class="bh-cap">已追踪 / 可追踪许可</div>
+            <div
+              v-if="userDetails.track_permit > 0"
+              class="bh-scale"
+              aria-hidden="true"
+            >
+              <div
+                class="bh-scale-fill"
+                :style="{ width: trackPct + '%' }"
+              ></div>
             </div>
+            <div v-else-if="userDetails.track_permit === 0" class="bh-cap">
+              可追踪许可为 0，无法显示比例
+            </div>
+            <div v-else class="bh-cap">许可数据缺失，无法显示比例</div>
           </template>
-          <div v-else-if="loadingDetails" class="ph">
-            扫描中<span class="dots">...</span>
+          <div v-else-if="loadingDetails" class="bh-ph">读取中</div>
+          <div v-else-if="detailsFailed" class="bh-ph bh-ph-warn">
+            追踪数据读取失败
           </div>
-          <div v-else class="ph">[等待数据]</div>
+          <div v-else class="bh-ph">登录后可查看追踪配额</div>
         </div>
-      </div>
+      </section>
+
+      <section class="bh-card bh-quota" aria-labelledby="bh-quota-title">
+        <div class="bh-hd">
+          <h2 id="bh-quota-title" class="bh-title">查询配额</h2>
+          <span v-if="quotaData" class="bh-ts"
+            >数据时间 {{ quotaData.timestamp }}</span
+          >
+        </div>
+        <div class="bh-bd">
+          <div v-if="quotaData" class="bh-quota-body">
+            <div class="bh-cap bh-cap-row">
+              各项为 剩余 / 总量<span
+                v-if="quotaFailed"
+                class="bh-stale"
+                >上次结果</span
+              >
+            </div>
+            <div class="bh-qrow" v-for="q in quotaBars" :key="q.label">
+              <span class="bh-q-label">{{ q.label }}</span>
+              <span class="bh-q-val" :class="q.warn"
+                >{{ q.remaining ?? "—" }}<span class="bh-q-dim"> / {{ q.total ?? "—" }}</span></span
+              >
+              <span v-if="q.hasScale" class="bh-q-track" aria-hidden="true">
+                <span
+                  class="bh-q-fill"
+                  :class="q.warn"
+                  :style="{ width: q.pct + '%' }"
+                ></span>
+              </span>
+              <span v-else class="bh-q-noscale">{{ q.total === 0 ? "总量为 0，无法显示比例" : "总量缺失，无法显示比例" }}</span>
+            </div>
+          </div>
+          <div v-else-if="quotaFailed" class="bh-ph bh-ph-warn">
+            配额读取失败，等待自动刷新
+          </div>
+          <div v-else class="bh-ph">读取中</div>
+        </div>
+      </section>
     </div>
 
-    <!-- QUOTA MONITOR -->
-    <div ref="c4" class="card quota-card">
-      <div class="c-glow"></div>
-      <div class="c-hd">
-        <span class="c-dot"></span>API 配额监控
-        <span class="badge ok" v-if="quotaData">ONLINE</span>
-        <span class="badge" style="color:rgba(0,255,65,0.4);border-color:rgba(0,255,65,0.15);background:rgba(0,255,65,0.03)" v-else>SCANNING</span>
-        <span class="quota-ts" v-if="quotaData">{{ quotaData.timestamp }}</span>
-      </div>
-      <div class="c-bd">
-        <div v-if="quotaData" class="quota-grid">
-          <div class="quota-item" v-for="q in quotaBars" :key="q.label">
-            <div class="qi-head">
-              <span class="qi-label">{{ q.icon }} {{ q.label }}</span>
-              <span class="qi-val" :class="q.warn">{{ q.remaining }}<span class="qi-dim">/{{ q.total }}</span></span>
-            </div>
-            <div class="qi-track">
-              <div class="qi-fill" :class="q.warn" :style="{ width: q.pct + '%' }"></div>
+    <!-- 其余三项原入口 -->
+    <nav class="bh-links" aria-label="快捷入口">
+      <router-link
+        v-for="a in quickLinks"
+        :key="a.to"
+        :to="a.to"
+        class="bh-link"
+      >
+        <span class="bh-link-txt">{{ a.label }}</span>
+        <span class="bh-link-arr" aria-hidden="true">→</span>
+      </router-link>
+    </nav>
+
+    <!-- 次要信息：档案 + 机器状态 -->
+    <div class="bh-lower">
+      <section class="bh-card" aria-labelledby="bh-profile-title">
+        <div class="bh-hd">
+          <h2 id="bh-profile-title" class="bh-title">用户档案</h2>
+        </div>
+        <div class="bh-bd">
+          <div v-if="user" class="bh-pi">
+            <div class="bh-pi-row" v-for="r in pRows" :key="r.k">
+              <span class="bh-pi-k">{{ r.k }}</span>
+              <span class="bh-pi-v">{{ r.v }}</span>
             </div>
           </div>
+          <div v-else class="bh-ph">未登录 · 仍可浏览行情与资讯</div>
         </div>
-        <div v-else class="ph">扫描中<span class="dots">...</span></div>
-      </div>
-    </div>
+      </section>
 
-    <!-- TICKER -->
-    <div ref="tickerEl" class="ticker">
-      <div ref="tickInner" class="tick-inner">
-        BUFFOTTE v2.0 &nbsp;•&nbsp; CS2 SKIN INTELLIGENCE &nbsp;•&nbsp; POWERED
-        BY AI &nbsp;•&nbsp; DATA SECURED &nbsp;•&nbsp; ALL SYSTEMS NOMINAL
-        &nbsp;•&nbsp;&emsp; BUFFOTTE v2.0 &nbsp;•&nbsp; CS2 SKIN INTELLIGENCE
-        &nbsp;•&nbsp; POWERED BY AI &nbsp;•&nbsp; DATA SECURED &nbsp;•&nbsp; ALL
-        SYSTEMS NOMINAL &nbsp;•&nbsp;&emsp;
-      </div>
+      <section class="bh-card" aria-labelledby="bh-sys-title">
+        <div class="bh-hd">
+          <h2 id="bh-sys-title" class="bh-title">机器状态</h2>
+        </div>
+        <div class="bh-bd">
+          <dl class="bh-sys">
+            <div class="bh-sys-cell">
+              <dt>CPU</dt>
+              <dd class="bh-sys-val">
+                {{ sysReady ? sysStats.cpu + "%" : "—" }}
+              </dd>
+            </div>
+            <div class="bh-sys-cell">
+              <dt>内存</dt>
+              <dd class="bh-sys-val">
+                {{ sysReady ? sysStats.mem + "%" : "—" }}
+              </dd>
+            </div>
+            <div class="bh-sys-cell">
+              <dt>1 分钟负载</dt>
+              <dd class="bh-sys-val">{{ sysReady ? sysStats.load1 : "—" }}</dd>
+            </div>
+            <div class="bh-sys-cell bh-sys-wide">
+              <dt>已运行</dt>
+              <dd class="bh-sys-val">{{ sysReady ? sysStats.uptime : "—" }}</dd>
+            </div>
+            <div class="bh-sys-cell bh-sys-wide">
+              <dt>本页会话</dt>
+              <dd class="bh-sys-val">{{ sessionTime }}</dd>
+            </div>
+          </dl>
+          <div v-if="!sysReady && sysFailed" class="bh-cap bh-cap-warn">
+            系统读数读取失败，等待自动刷新
+          </div>
+          <div
+            v-else-if="sysReady && sysFailed"
+            class="bh-cap bh-cap-warn"
+          >
+            自动刷新中断，当前为上次读数
+          </div>
+          <div v-else-if="!sysReady" class="bh-cap">等待系统读数</div>
+        </div>
+      </section>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from "vue";
-import gsap from "gsap";
-import BootAnimation from "../components/BootAnimation.vue";
+import { ref, reactive, computed, onMounted, onUnmounted } from "vue";
 import { client } from "../services/api";
 
-// DOM refs
-const root = ref(null);
-const matrixCanvas = ref(null);
-const headerEl = ref(null);
-const typedEl = ref(null);
-const stripEl = ref(null);
-const gridEl = ref(null);
-const c0 = ref(null);
-const c1 = ref(null);
-const c2 = ref(null);
-const c3 = ref(null);
-const c4 = ref(null);
-const ldBar = ref(null);
-const ldNum = ref(null);
-const scBar = ref(null);
-const scNum = ref(null);
-const cpuBar = ref(null);
-const memBar = ref(null);
-const netBar = ref(null);
-const tickerEl = ref(null);
-const tickInner = ref(null);
-
 // state
-const user = ref(null);
+// 用户仅在确实有本地登录记录时才显示档案，访客任何时刻不渲染虚构档案
+const readUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem("user"));
+  } catch {
+    return null;
+  }
+};
+const user = ref(readUser());
 const sessionTime = ref("00:00:00");
-const showBoot = ref(false);
 const userDetails = ref(null);
 const loadingDetails = ref(false);
+const detailsFailed = ref(false);
+const sysReady = ref(false);
+const sysFailed = ref(false);
+const quotaFailed = ref(false);
 const sysStats = reactive({ cpu: 0, mem: 0, load1: '0.00', uptime: '--' });
 let _sysTimer = null;
 let _quotaTimer = null;
 
-// Quota data
+// Quota data（阈值与原始数值不变，比例仅作可视范围限制）
 const quotaData = ref(null);
 const quotaBars = computed(() => {
   if (!quotaData.value) return [];
   const d = quotaData.value;
   return [
-    { label: "单品查询", icon: "◈", remaining: d.single_remaining, total: d.single_total },
-    { label: "批量查询", icon: "◆", remaining: d.batch_remaining, total: d.batch_total },
-    { label: "基础查询", icon: "◎", remaining: d.base_remaining, total: d.base_total },
+    { label: "单品查询", remaining: d.single_remaining, total: d.single_total },
+    { label: "批量查询", remaining: d.batch_remaining, total: d.batch_total },
+    { label: "基础查询", remaining: d.base_remaining, total: d.base_total },
   ].map(q => {
     const pct = q.total > 0 ? (q.remaining / q.total) * 100 : 0;
-    return { ...q, pct, warn: pct < 20 ? "crit" : pct < 50 ? "warn" : "" };
+    return { ...q, pct, hasScale: q.total > 0, warn: pct < 20 ? "crit" : pct < 50 ? "warn" : "" };
   });
 });
 
 const fetchQuota = async () => {
   try {
     const r = await client.get('/bufftracker/quota', { timeout: 5000 });
-    if (r.data?.success) quotaData.value = r.data;
-  } catch { /* silent */ }
+    if (r.data?.success) {
+      quotaData.value = r.data;
+      quotaFailed.value = false;
+    } else {
+      quotaFailed.value = true;
+    }
+  } catch {
+    quotaFailed.value = true;
+  }
 };
 
-const CIRC = 2 * Math.PI * 32;
 const ACTIONS = [
   { to: "/kline", ic: "K", label: "K线数据" },
   { to: "/news", ic: "N", label: "最新资讯" },
   { to: "/tracking", ic: "T", label: "管理追踪" },
   { to: "/skins", ic: "S", label: "热点皮肤" },
 ];
+const quickLinks = computed(() => ACTIONS.filter(a => a.to !== "/tracking"));
 
-const ringOffset = computed(() => {
-  if (!userDetails.value) return CIRC;
-  const pct = Math.min(
-    userDetails.value.tracked_count /
-      Math.max(userDetails.value.track_permit, 1),
+const trackPct = computed(() => {
+  if (!userDetails.value || !(userDetails.value.track_permit > 0)) return 0;
+  return Math.min(
+    userDetails.value.tracked_count / userDetails.value.track_permit,
     1,
-  );
-  return CIRC * (1 - pct);
+  ) * 100;
 });
 
 const pRows = computed(() => {
@@ -307,205 +258,14 @@ const _tick = () => {
   ].join(":");
 };
 
-// Matrix rain
-let _raf = null;
-let _matrixCleanup = null;
-const initMatrix = () => {
-  const c = matrixCanvas.value;
-  if (!c) return;
-  const ctx = c.getContext("2d");
-  const FS = 13;
-  const JP = "ｦｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈ0123456789ABCDEF@#$%";
-  let cols, drops;
-  const resize = () => {
-    c.width = window.innerWidth;
-    c.height = window.innerHeight;
-    cols = Math.ceil(c.width / FS);
-    drops = Array.from(
-      { length: cols },
-      () => -(Math.random() * (c.height / FS)),
-    );
-  };
-  resize();
-  window.addEventListener("resize", resize);
-  const draw = () => {
-    ctx.fillStyle = "rgba(0,0,0,0.05)";
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.font = `${FS}px monospace`;
-    for (let i = 0; i < cols; i++) {
-      const ch = JP[Math.floor(Math.random() * JP.length)];
-      const y = drops[i] * FS;
-      ctx.fillStyle =
-        drops[i] < 2
-          ? "rgba(200,255,200,0.8)"
-          : `rgba(0,255,65,${Math.random() * 0.18 + 0.03})`;
-      ctx.fillText(ch, i * FS, y);
-      if (y > c.height && Math.random() > 0.975) drops[i] = 0;
-      drops[i] += 0.35;
-    }
-    _raf = requestAnimationFrame(draw);
-  };
-  draw();
-  _matrixCleanup = () => {
-    window.removeEventListener("resize", resize);
-    if (_raf) cancelAnimationFrame(_raf);
-  };
-};
-
-// Typewriter
-const typewriter = async (el, text, msBase = 42) => {
-  el.textContent = "";
-  for (const ch of text) {
-    el.textContent += ch;
-    await new Promise((r) => setTimeout(r, msBase + Math.random() * 22));
-  }
-};
-
-// Hacker scramble glitch
-const scramble = (el) => {
-  if (!el) return;
-  const orig = el.textContent;
-  const POOL = "!<>-_\\/[]{}=+^?#$ABCDEFabcdef0123456789";
-  let i = 0;
-  const id = setInterval(() => {
-    el.textContent = orig
-      .split("")
-      .map((c, idx) =>
-        idx < i ? orig[idx] : POOL[Math.floor(Math.random() * POOL.length)],
-      )
-      .join("");
-    i += 1;
-    if (i > orig.length) clearInterval(id);
-  }, 28);
-};
-
-// GSAP timeline
-let _ctx = null;
-const initGSAP = () => {
-  _ctx = gsap.context(() => {
-    const tl = gsap.timeline({ delay: 0.05 });
-
-    tl.fromTo(
-      headerEl.value,
-      { opacity: 0, y: -28 },
-      { opacity: 1, y: 0, duration: 0.55, ease: "power2.out" },
-    );
-
-    tl.fromTo(
-      stripEl.value,
-      { opacity: 0, x: -24 },
-      { opacity: 1, x: 0, duration: 0.4, ease: "power2.out" },
-      "-=0.2",
-    );
-
-    tl.fromTo(
-      [c0.value, c1.value, c2.value, c3.value, c4.value],
-      { opacity: 0, y: 36, scale: 0.96 },
-      {
-        opacity: 1,
-        y: 0,
-        scale: 1,
-        duration: 0.55,
-        stagger: 0.1,
-        ease: "power3.out",
-      },
-      "-=0.1",
-    );
-
-    tl.call(() => {
-      gsap.to(ldBar.value, { width: "76%", duration: 1.3, ease: "power2.out" });
-      setTimeout(() => {
-        if (ldNum.value) ldNum.value.textContent = "76%";
-      }, 1300);
-      gsap.to(scBar.value, {
-        width: "99%",
-        duration: 1.4,
-        ease: "power2.out",
-        delay: 0.2,
-      });
-      setTimeout(() => {
-        if (scNum.value) scNum.value.textContent = "99%";
-      }, 1600);
-      gsap.to(cpuBar.value, {
-        width: "82%",
-        duration: 1.1,
-        ease: "power2.out",
-      });
-      gsap.to(memBar.value, {
-        width: "58%",
-        duration: 1.1,
-        ease: "power2.out",
-        delay: 0.1,
-      });
-      gsap.to(netBar.value, {
-        width: "100%",
-        duration: 0.8,
-        ease: "power2.out",
-      });
-    }, "-=0.2");
-
-    tl.fromTo(
-      tickerEl.value,
-      { opacity: 0 },
-      { opacity: 1, duration: 0.4 },
-      "-=0.3",
-    );
-
-    tl.call(() => {
-      const el = tickInner.value;
-      if (!el) return;
-      const halfW = el.scrollWidth / 2;
-      gsap.to(el, { x: -halfW, duration: 28, ease: "none", repeat: -1 });
-    });
-
-    gsap.to(".c-glow", {
-      opacity: 0.85,
-      duration: 2.2,
-      yoyo: true,
-      repeat: -1,
-      stagger: { each: 0.5, from: "random" },
-      ease: "sine.inOut",
-    });
-  }, root.value);
-};
-
-const startAll = () => {
-  initMatrix();
-  initGSAP();
-  setTimeout(async () => {
-    if (!typedEl.value) return;
-    const cmd = `./dashboard.sh --user=${user.value?.username || "guest"} --mode=live`;
-    await typewriter(typedEl.value, cmd, 42);
-    const loop = () => {
-      setTimeout(
-        () => {
-          scramble(typedEl.value);
-          setTimeout(loop, 600);
-        },
-        5000 + Math.random() * 9000,
-      );
-    };
-    setTimeout(loop, 1500);
-  }, 200);
-};
-
-const onBootDone = () => {
-  showBoot.value = false;
-  nextTick(startAll);
-};
-
 onMounted(async () => {
-  try {
-    user.value = JSON.parse(localStorage.getItem("user"));
-  } catch {}
+  // 首次标记：保留原读取与一次消费，不再显示开机遮罩
   if (sessionStorage.getItem("firstLogin") === "true") {
-    showBoot.value = true;
     sessionStorage.removeItem("firstLogin");
   }
   _timer = setInterval(_tick, 1000);
-  if (!showBoot.value) startAll();
 
-  // System stats polling
+  // System stats polling（3 秒，参数不变）
   const fetchSysStats = async () => {
     try {
       const r = await client.get('/system/stats', { timeout: 3000 });
@@ -515,13 +275,17 @@ onMounted(async () => {
         sysStats.mem = d.mem_percent;
         sysStats.load1 = d.load_1m;
         sysStats.uptime = d.uptime;
+        sysReady.value = true;
+        sysFailed.value = false;
       }
-    } catch { /* silent */ }
+    } catch {
+      sysFailed.value = true;
+    }
   };
   fetchSysStats();
   _sysTimer = setInterval(fetchSysStats, 3000);
 
-  // Quota polling (10s)
+  // Quota polling（10 秒，参数不变）
   fetchQuota();
   _quotaTimer = setInterval(fetchQuota, 10000);
 
@@ -530,8 +294,9 @@ onMounted(async () => {
     try {
       const r = await client.get(`/user/details/${user.value.email}`);
       userDetails.value = r.data;
+      detailsFailed.value = false;
     } catch {
-      /* silent */
+      detailsFailed.value = true;
     } finally {
       loadingDetails.value = false;
     }
@@ -542,649 +307,365 @@ onUnmounted(() => {
   if (_timer) clearInterval(_timer);
   if (_sysTimer) clearInterval(_sysTimer);
   if (_quotaTimer) clearInterval(_quotaTimer);
-  if (_matrixCleanup) _matrixCleanup();
-  if (_ctx) _ctx.revert();
 });
 </script>
 
 <style scoped>
 .hq {
-  position: relative;
-  width: 100%;
-  z-index: 1;
-  padding: 20px;
+  padding: 24px;
+  max-width: 1240px;
+  font-family: system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink, #edf4f7);
 }
 
-/* Matrix canvas */
-.matrix-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.4;
+.bh-page-title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--ink, #edf4f7);
 }
 
-/* Scanlines */
-.scanlines {
-  position: fixed;
-  inset: 0;
-  z-index: 9990;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 2px,
-    rgba(0, 0, 0, 0.04) 2px,
-    rgba(0, 0, 0, 0.04) 4px
-  );
-  animation: scanmove 12s linear infinite;
-}
-@keyframes scanmove {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 0 100vh;
-  }
+/* 首行 7:5 */
+.bh-hero {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 24px;
+  margin-bottom: 24px;
 }
 
-/* Header */
-.hdr {
-  margin-bottom: 18px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid rgba(0, 255, 65, 0.18);
+.bh-card {
+  background: var(--surface, #151d25);
+  border: 1px solid var(--control-line, #698391);
+  border-radius: 12px;
 }
-.hdr-prompt {
-  font-size: 18px;
-  font-weight: 700;
+
+.bh-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--control-line, #698391);
+}
+
+.bh-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink, #edf4f7);
+}
+
+.bh-bd {
+  padding: 16px 20px 20px;
+}
+
+/* 我的追踪 */
+.bh-manage {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--accent, #72dfb1);
+  border-radius: 8px;
+  color: var(--accent, #72dfb1);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.bh-manage:hover {
+  background: var(--raised, #1c2933);
+}
+.bh-manage:focus-visible {
+  outline: 2px solid var(--focus, #72dfb1);
+  outline-offset: 2px;
+}
+
+.bh-track-nums {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
-  line-height: 1.7;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
-.p-usr {
-  color: #00e5ff;
-  text-shadow: 0 0 8px rgba(0, 229, 255, 0.5);
+.bh-num-main {
+  font-size: 44px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--ink, #edf4f7);
 }
-.p-at {
-  color: rgba(0, 255, 65, 0.6);
+.bh-num-sep {
+  font-size: 26px;
+  color: var(--muted, #88a1af);
 }
-.p-host {
-  color: var(--primary-green);
-  text-shadow: 0 0 8px rgba(0, 255, 65, 0.5);
+.bh-num-sub {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--secondary, #adbdca);
 }
-.p-sep {
-  color: rgba(0, 255, 65, 0.45);
-}
-.p-cmd {
-  color: var(--primary-green);
-  min-width: 2ch;
-}
-.p-cur {
-  color: var(--primary-green);
-  animation: blink 1s step-end infinite;
-  margin-left: 1px;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-.hdr-meta {
-  margin-top: 6px;
+.bh-cap {
+  margin-top: 8px;
   font-size: 12px;
-  color: rgba(0, 255, 65, 0.5);
-  letter-spacing: 1.2px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  color: var(--muted, #88a1af);
 }
-.hm-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #00ff41;
-  box-shadow: 0 0 8px #00ff41;
-  animation: pdot 2s ease-in-out infinite;
-}
-@keyframes pdot {
-  0%,
-  100% {
-    box-shadow: 0 0 4px #00ff41;
-  }
-  50% {
-    box-shadow:
-      0 0 14px #00ff41,
-      0 0 28px rgba(0, 255, 65, 0.35);
-  }
+.bh-cap-warn {
+  color: var(--warning, #ffcb79);
 }
 
-/* Stats strip */
-.strip {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 20px;
-  padding: 10px 14px;
-  background: rgba(0, 20, 0, 0.55);
-  border: 1px solid rgba(0, 255, 65, 0.1);
-  border-radius: 6px;
-  backdrop-filter: blur(8px);
-  flex-wrap: wrap;
-}
-.st-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 110px;
-}
-.st-lbl {
-  font-size: 10px;
-  color: rgba(0, 255, 65, 0.48);
-  letter-spacing: 1.5px;
-  width: 32px;
-  flex-shrink: 0;
-}
-.st-bar {
-  flex: 1;
-  height: 4px;
-  background: rgba(0, 255, 65, 0.08);
-  border-radius: 2px;
+.bh-scale {
+  margin-top: 14px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--raised, #1c2933);
   overflow: hidden;
 }
-.st-fill {
+.bh-scale-fill {
   height: 100%;
-  background: linear-gradient(90deg, #00cc33, #00ff41);
-  border-radius: 2px;
-  box-shadow: 0 0 6px rgba(0, 255, 65, 0.4);
+  border-radius: 5px;
+  background: var(--accent, #72dfb1);
 }
-.st-fill.accent {
-  background: linear-gradient(90deg, #00e5ff, #00ff41);
+
+/* 查询配额 */
+.bh-ts {
+  font-size: 12px;
+  color: var(--muted, #88a1af);
+  font-variant-numeric: tabular-nums;
 }
-.st-bar.accent {
-  background: rgba(0, 229, 255, 0.08);
+.bh-cap-row {
+  margin: 0 0 12px;
 }
-.st-val {
+.bh-stale {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--warning, #ffcb79);
+  border-radius: 6px;
+  color: var(--warning, #ffcb79);
   font-size: 11px;
-  color: var(--primary-green);
-  width: 42px;
-  text-align: right;
+}
+.bh-qrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--control-line, #698391);
+}
+.bh-qrow:last-child {
+  border-bottom: none;
+}
+.bh-q-label {
+  width: 72px;
   flex-shrink: 0;
+  font-size: 13px;
+  color: var(--secondary, #adbdca);
 }
-.uptime .st-val {
-  width: auto;
+.bh-q-val {
+  width: 96px;
+  flex-shrink: 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: var(--ink, #edf4f7);
 }
-.mono {
+.bh-q-dim {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted, #88a1af);
+}
+.bh-q-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--raised, #1c2933);
+  overflow: hidden;
+}
+.bh-q-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent, #72dfb1);
+}
+.bh-q-fill.warn {
+  background: var(--warning, #ffcb79);
+}
+.bh-q-fill.crit {
+  background: var(--danger, #ff8f91);
+}
+.bh-q-val.warn {
+  color: var(--warning, #ffcb79);
+}
+.bh-q-val.crit {
+  color: var(--danger, #ff8f91);
+}
+.bh-q-noscale {
+  flex: 1;
+  font-size: 12px;
+  color: var(--muted, #88a1af);
+}
+
+/* 快捷入口 */
+.bh-links {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.bh-link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--surface, #151d25);
+  border: 1px solid var(--control-line, #698391);
+  border-radius: 8px;
+  color: var(--ink, #edf4f7);
+  font-size: 14px;
+  text-decoration: none;
+}
+.bh-link:hover {
+  background: var(--raised, #1c2933);
+}
+.bh-link:focus-visible {
+  outline: 2px solid var(--focus, #72dfb1);
+  outline-offset: 2px;
+}
+.bh-link-arr {
+  color: var(--accent, #72dfb1);
+}
+
+/* 次要信息 */
+.bh-lower {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.bh-pi-row {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--control-line, #698391);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.bh-pi-row:last-child {
+  border-bottom: none;
+}
+.bh-pi-k {
+  width: 52px;
+  flex-shrink: 0;
+  color: var(--muted, #88a1af);
+}
+.bh-pi-v {
+  color: var(--ink, #edf4f7);
+  word-break: break-all;
   font-variant-numeric: tabular-nums;
 }
 
-/* Grid */
-.grid {
+.bh-sys {
+  margin: 0;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 20px;
 }
-@media (max-width: 700px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-  .uptime {
-    display: none;
-  }
+.bh-sys-wide {
+  grid-column: 1 / -1;
 }
-
-/* Card */
-.card {
-  position: relative;
-  background: rgba(4, 14, 4, 0.88);
-  border: 1px solid rgba(0, 255, 65, 0.15);
-  border-radius: 8px;
-  overflow: hidden;
-  backdrop-filter: blur(14px);
-  transition:
-    border-color 0.3s,
-    transform 0.25s,
-    box-shadow 0.3s;
-}
-.card:hover {
-  border-color: rgba(0, 255, 65, 0.38);
-  transform: translateY(-4px);
-  box-shadow: 0 8px 32px rgba(0, 255, 65, 0.1);
-}
-.card::before,
-.card::after {
-  content: "";
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  border-color: rgba(0, 255, 65, 0.45);
-  border-style: solid;
-}
-.card::before {
-  top: 0;
-  left: 0;
-  border-width: 2px 0 0 2px;
-}
-.card::after {
-  bottom: 0;
-  right: 0;
-  border-width: 0 2px 2px 0;
-}
-
-.c-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    ellipse at top left,
-    rgba(0, 255, 65, 0.07) 0%,
-    transparent 66%
-  );
-  opacity: 0.3;
-  pointer-events: none;
-}
-
-.c-hd {
+.bh-sys-cell {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 8px;
-  padding: 12px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--control-line, #698391);
+}
+.bh-sys-cell dt {
   font-size: 13px;
+  color: var(--secondary, #adbdca);
+}
+.bh-sys-val {
+  margin: 0;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--primary-green);
-  border-bottom: 1px solid rgba(0, 255, 65, 0.08);
-  background: rgba(0, 255, 65, 0.025);
-  letter-spacing: 0.5px;
-}
-.c-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--primary-green);
-  box-shadow: 0 0 6px var(--primary-green);
-  flex-shrink: 0;
-}
-.badge {
-  margin-left: auto;
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: 3px;
-  letter-spacing: 1px;
-  border: 1px solid;
-}
-.badge.ok {
-  color: #00ff41;
-  border-color: rgba(0, 255, 65, 0.35);
-  background: rgba(0, 255, 65, 0.07);
-}
-.c-bd {
-  padding: 16px;
-}
-
-/* KV rows */
-.kv {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-.kv-k {
-  color: rgba(0, 255, 65, 0.55);
-}
-.kv-v {
-  color: var(--primary-green);
-  font-weight: 500;
-}
-.kv-v.ok {
-  color: #00ff8b;
-  text-shadow: 0 0 8px rgba(0, 255, 139, 0.45);
-}
-.ok {
-  color: #00ff41 !important;
-}
-
-/* Progress bars */
-.prog-group {
-  margin-top: 10px;
-}
-.pg-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: rgba(0, 255, 65, 0.55);
-  margin-bottom: 4px;
-}
-.pg-pct {
-  color: var(--primary-green);
-}
-.pg-track {
-  height: 5px;
-  background: rgba(0, 255, 65, 0.07);
-  border-radius: 3px;
-  overflow: hidden;
-  margin-bottom: 2px;
-}
-.pg-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #00cc33, #00ff88);
-  border-radius: 3px;
-  box-shadow: 0 0 8px rgba(0, 255, 65, 0.35);
-  width: 0;
-}
-.pg-fill.ok {
-  background: linear-gradient(90deg, #00e5ff, #00ff41);
-  box-shadow: 0 0 8px rgba(0, 229, 255, 0.35);
-}
-
-/* Profile card */
-.profile-bd {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-}
-.avatar-wrap {
-  flex-shrink: 0;
-}
-.avatar {
-  width: 52px;
-  height: 52px;
-  background: rgba(0, 255, 65, 0.07);
-  border: 2px solid rgba(0, 255, 65, 0.38);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--primary-green);
-  text-shadow: 0 0 12px rgba(0, 255, 65, 0.5);
-  box-shadow:
-    0 0 18px rgba(0, 255, 65, 0.12),
-    inset 0 0 12px rgba(0, 255, 65, 0.04);
-  position: relative;
-}
-.avatar::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  border: 1px solid rgba(0, 255, 65, 0.15);
-  animation: spin-ring 8s linear infinite;
-}
-@keyframes spin-ring {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.pinfo {
-  flex: 1;
-  min-width: 0;
-}
-.pi {
-  display: flex;
-  gap: 6px;
-  font-size: 12px;
-  margin-bottom: 6px;
-  line-height: 1.4;
-}
-.pi-k {
-  color: rgba(0, 255, 65, 0.48);
-  width: 46px;
-  flex-shrink: 0;
-}
-.pi-v {
-  color: var(--primary-green);
-  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: var(--ink, #edf4f7);
+  text-align: right;
   word-break: break-all;
 }
 
-/* Action buttons */
-.act-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border: 1px solid rgba(0, 255, 65, 0.1);
-  border-radius: 5px;
-  text-decoration: none;
-  color: var(--primary-green);
+.bh-ph {
+  padding: 12px 0;
   font-size: 13px;
-  margin-bottom: 8px;
-  background: rgba(0, 255, 65, 0.02);
-  transition:
-    background 0.2s,
-    border-color 0.2s,
-    transform 0.2s;
+  color: var(--muted, #88a1af);
 }
-.act-btn:last-child {
-  margin-bottom: 0;
-}
-.act-btn:hover {
-  background: rgba(0, 255, 65, 0.07);
-  border-color: rgba(0, 255, 65, 0.32);
-  transform: translateX(4px);
-}
-.ab-ic {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid rgba(0, 255, 65, 0.38);
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--primary-green);
-  background: rgba(0, 255, 65, 0.05);
-  flex-shrink: 0;
-}
-.ab-txt {
-  flex: 1;
-}
-.ab-arr {
-  color: rgba(0, 255, 65, 0.38);
-  transition:
-    transform 0.2s,
-    color 0.2s;
-}
-.act-btn:hover .ab-arr {
-  transform: translateX(3px);
-  color: var(--primary-green);
+.bh-ph-warn {
+  color: var(--warning, #ffcb79);
 }
 
-/* Data panel */
-.data-bd {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-.ring-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.ring-svg {
-  display: block;
-  overflow: visible;
-}
-.ring-bg {
-  fill: none;
-  stroke: rgba(0, 255, 65, 0.1);
-  stroke-width: 4;
-}
-.ring-track {
-  fill: none;
-  stroke: #00ff41;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 201.06;
-  transform-origin: 40px 40px;
-  transform: rotate(-90deg);
-  filter: drop-shadow(0 0 6px rgba(0, 255, 65, 0.55));
-  transition: stroke-dashoffset 1s ease;
-}
-.ring-center {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.2;
-}
-.ring-n {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--primary-green);
-  text-shadow: 0 0 10px rgba(0, 255, 65, 0.45);
-}
-.ring-d {
-  font-size: 11px;
-  color: rgba(0, 255, 65, 0.48);
-}
-.ring-lbl {
-  font-size: 12px;
-  color: rgba(0, 255, 65, 0.55);
-  letter-spacing: 1px;
-}
-.lv-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.lv-badge {
-  padding: 3px 10px;
-  background: rgba(0, 255, 65, 0.08);
-  border: 1px solid rgba(0, 255, 65, 0.32);
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--primary-green);
-  text-shadow: 0 0 8px rgba(0, 255, 65, 0.35);
-  letter-spacing: 1px;
-}
-.lv-name {
-  font-size: 13px;
-  color: rgba(0, 255, 65, 0.65);
-}
-.ph {
-  color: rgba(0, 255, 65, 0.38);
-  font-size: 13px;
-  text-align: center;
-  padding: 20px 0;
-}
-.dots {
-  animation: dotanim 1.2s step-end infinite;
-}
-@keyframes dotanim {
-  0%,
-  100% {
-    opacity: 1;
+/* 一次性短入场；减动直接到终态 */
+@media (prefers-reduced-motion: no-preference) {
+  .bh-card,
+  .bh-link {
+    animation: bh-in 0.24s ease-out both;
   }
-  33% {
-    opacity: 0;
-  }
-  66% {
-    opacity: 0.5;
+  @keyframes bh-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 
-/* Quota card */
-.quota-card {
-  margin-top: 16px;
-}
-.quota-ts {
-  margin-left: auto;
-  font-size: 10px;
-  color: rgba(0, 255, 65, 0.4);
-  font-weight: 400;
-}
-.quota-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-@media (max-width: 700px) {
-  .quota-grid { grid-template-columns: 1fr; gap: 14px; }
-}
-.quota-item {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.qi-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-.qi-label {
-  font-size: 12px;
-  color: rgba(0, 255, 65, 0.55);
-  letter-spacing: 0.5px;
-}
-.qi-val {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--primary-green);
-  text-shadow: 0 0 8px rgba(0, 255, 65, 0.3);
-}
-.qi-dim {
-  font-weight: 400;
-  font-size: 11px;
-  color: rgba(0, 255, 65, 0.4);
-}
-.qi-track {
-  height: 6px;
-  background: rgba(0, 255, 65, 0.07);
-  border-radius: 3px;
-  overflow: hidden;
-  position: relative;
-}
-.qi-fill {
-  height: 100%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #00cc33, #00ff88);
-  box-shadow: 0 0 10px rgba(0, 255, 65, 0.35);
-  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.qi-fill.warn {
-  background: linear-gradient(90deg, #ff8c00, #ffcc00);
-  box-shadow: 0 0 10px rgba(255, 140, 0, 0.4);
-}
-.qi-val.warn {
-  color: #ffcc00;
-  text-shadow: 0 0 8px rgba(255, 204, 0, 0.4);
-}
-.qi-fill.crit {
-  background: linear-gradient(90deg, #ff2020, #ff6040);
-  box-shadow: 0 0 10px rgba(255, 32, 32, 0.5);
-  animation: crit-pulse 1.5s ease-in-out infinite;
-}
-.qi-val.crit {
-  color: #ff4040;
-  text-shadow: 0 0 10px rgba(255, 64, 64, 0.5);
-}
-@keyframes crit-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
-}
-
-/* Ticker */
-.ticker {
-  margin-top: 22px;
-  overflow: hidden;
-  border-top: 1px solid rgba(0, 255, 65, 0.1);
-  border-bottom: 1px solid rgba(0, 255, 65, 0.1);
-  background: rgba(0, 255, 65, 0.015);
-  padding: 7px 0;
-  white-space: nowrap;
-}
-.tick-inner {
-  display: inline-block;
-  font-size: 11px;
-  color: rgba(0, 255, 65, 0.42);
-  letter-spacing: 1.5px;
-  white-space: nowrap;
+@media (max-width: 900px) {
+  .hq {
+    padding: 16px;
+  }
+  .bh-page-title {
+    margin-bottom: 16px;
+    font-size: 20px;
+  }
+  .bh-hero,
+  .bh-lower {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .bh-hero {
+    margin-bottom: 16px;
+  }
+  .bh-links {
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .bh-hd {
+    padding: 12px 16px;
+  }
+  .bh-bd {
+    padding: 12px 16px 16px;
+  }
+  .bh-num-main {
+    font-size: 36px;
+  }
+  .bh-num-sub,
+  .bh-num-sep {
+    font-size: 22px;
+  }
+  .bh-q-label {
+    width: 64px;
+  }
+  .bh-q-val {
+    width: auto;
+    min-width: 84px;
+  }
 }
 </style>

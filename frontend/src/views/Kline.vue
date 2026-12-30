@@ -1,57 +1,61 @@
 <template>
   <div class="market-page">
-    <!-- Matrix rain background -->
-    <canvas ref="matrixCanvas" class="matrix-bg"></canvas>
-    <!-- Scanlines overlay -->
-    <div class="scanlines"></div>
-
-    <!-- HEADER -->
-    <header ref="headerEl" class="hdr">
-      <div class="hdr-prompt">
-        <span class="p-usr">root</span><span class="p-at">@</span
-        ><span class="p-host">buffotte</span><span class="p-sep">:~#&nbsp;</span
-        ><span class="p-cmd">./market.sh</span><span class="p-cur">█</span>
-      </div>
-      <div class="hdr-meta">
-        <span class="hm-dot" :class="{ pulse: isLive }"></span>
-        {{ isLive ? 'LIVE' : 'OFFLINE' }} &nbsp;·&nbsp; {{ currentTime }}
-      </div>
-    </header>
-
-    <!-- 核心指标卡片 -->
-    <div ref="stripEl" class="stats-strip">
-      <div class="stat-card" v-for="s in statsCards" :key="s.label">
-        <div class="sc-label">{{ s.label }}</div>
-        <div class="sc-value" :class="s.class" :ref="el => { if (el) statRefs[s.key] = el }">
-          {{ s.value }}
+    <!-- 主读数：最新指数 / 日变动 / 昨日 同组，量额振幅单行 -->
+    <section class="mk-read" aria-label="大盘读数">
+      <template v-for="s in statsCards" :key="s.key">
+        <div v-if="s.key === 'price'" class="mk-main">
+          <span class="mk-label">{{ s.label }}</span>
+          <span class="mk-price" :class="s.class">{{ s.value }}</span>
         </div>
-        <div class="sc-sub" v-if="s.sub">{{ s.sub }}</div>
+        <div v-else-if="s.key === 'change'" class="mk-changewrap">
+          <span class="mk-label">{{ s.label }}</span>
+          <span class="mk-change" :class="s.class">{{ s.value }}</span>
+          <span class="mk-prev" v-if="s.sub">{{ s.sub }}</span>
+        </div>
+      </template>
+      <div class="mk-side">
+        <template v-for="s in statsCards" :key="s.key">
+          <span
+            v-if="s.key === 'volume' || s.key === 'turnover' || s.key === 'amplitude'"
+            class="mk-side-item"
+          >
+            <span class="mk-side-k">{{ s.label }}</span>
+            <span class="mk-side-v">{{ s.value }}</span>
+          </span>
+        </template>
       </div>
-    </div>
+    </section>
 
-    <!-- K线主图 -->
-    <div ref="klinePanel" class="kline-panel">
-      <div class="kline-header">
-        <span class="kh-title">CS2 大盘指数</span>
+    <!-- K线主图：标题独行，开关整块热区 -->
+    <section class="kline-panel" aria-label="CS2 大盘指数主图">
+      <div class="kline-head">
+        <h2 class="kh-title">CS2 大盘指数</h2>
         <div class="kline-controls">
-        <div class="switch-container">
-          <label>预测</label>
-          <label class="switch">
-            <input type="checkbox" v-model="showPrediction" @change="updateChart">
-            <span class="slider round"></span>
+          <label class="switch" for="kline-pred">
+            <input
+              type="checkbox"
+              id="kline-pred"
+              v-model="showPrediction"
+              @change="updateChart"
+            >
+            <span class="slider round" aria-hidden="true"></span>
+            <span class="sw-txt">预测</span>
           </label>
-        </div>
-        <div class="switch-container">
-          <label>置信区间</label>
-          <label class="switch">
-            <input type="checkbox" v-model="showConfidence" @change="updateChart" :disabled="!showPrediction">
-            <span class="slider round"></span>
+          <label class="switch" for="kline-conf">
+            <input
+              type="checkbox"
+              id="kline-conf"
+              v-model="showConfidence"
+              @change="updateChart"
+              :disabled="!showPrediction"
+            >
+            <span class="slider round" aria-hidden="true"></span>
+            <span class="sw-txt">置信区间</span>
           </label>
-        </div>
         </div>
       </div>
       <div ref="chart" class="chart"></div>
-    </div>
+    </section>
 
     <!-- 底部三列看板 -->
     <div ref="bottomPanel" class="bottom-grid">
@@ -106,7 +110,6 @@ import { CanvasRenderer } from 'echarts/renderers';
 import { client } from '../services/api.js';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import gsap from 'gsap';
 
 echarts.use([
   TitleComponent, TooltipComponent, LegendComponent, GridComponent,
@@ -115,26 +118,17 @@ echarts.use([
 ]);
 
 // Refs
-const matrixCanvas = ref(null);
-const headerEl = ref(null);
-const stripEl = ref(null);
-const klinePanel = ref(null);
-const bottomPanel = ref(null);
 const chart = ref(null);
 const miniChart = ref(null);
 const myChart = shallowRef(null);
 const myMiniChart = shallowRef(null);
-const statRefs = reactive({});
 
 // State
 const showPrediction = ref(true);
 const showConfidence = ref(true);
-const isLive = ref(true);
-const currentTime = ref('');
 const marketAnalysis = ref('');
 const analysisDate = ref(null);
 const allData = ref({ historical: [], prediction: [] });
-let matrixAnimId = null;
 let pollTimer = null;
 
 // Colors
@@ -362,57 +356,8 @@ function stopPolling() {
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
 }
 
-// --- Matrix rain ---
-function initMatrixRain() {
-  const canvas = matrixCanvas.value;
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-
-  const chars = 'CS2MARKETBUFFOTTE01アイウエオカキクケコ';
-  const fontSize = 14;
-  const columns = Math.floor(canvas.width / fontSize);
-  const drops = new Array(columns).fill(1);
-
-  function draw() {
-    ctx.fillStyle = 'rgba(0,0,0,0.05)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#00ff41';
-    ctx.font = fontSize + 'px monospace';
-    for (let i = 0; i < drops.length; i++) {
-      const text = chars[Math.floor(Math.random() * chars.length)];
-      ctx.globalAlpha = Math.random() * 0.3 + 0.05;
-      ctx.fillText(text, i * fontSize, drops[i] * fontSize);
-      if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
-      drops[i]++;
-    }
-    ctx.globalAlpha = 1;
-    matrixAnimId = requestAnimationFrame(draw);
-  }
-  draw();
-}
-
-// --- Clock ---
-function updateClock() {
-  currentTime.value = new Date().toLocaleTimeString('zh-CN');
-}
-
-// --- GSAP Animations ---
-function playEntryAnimations() {
-  gsap.from(headerEl.value, { opacity: 0, y: -20, duration: 0.6, ease: 'power2.out' });
-  gsap.from(stripEl.value, { opacity: 0, y: -10, duration: 0.5, delay: 0.2, ease: 'power2.out' });
-  gsap.from(klinePanel.value, { opacity: 0, scale: 0.98, duration: 0.6, delay: 0.4, ease: 'power2.out' });
-  gsap.from(bottomPanel.value, { opacity: 0, y: 20, duration: 0.5, delay: 0.6, ease: 'power2.out' });
-}
-
 // --- Lifecycle ---
 onMounted(async () => {
-  initMatrixRain();
-  updateClock();
-  setInterval(updateClock, 1000);
-  playEntryAnimations();
-
   // Init main chart
   await nextTick();
   if (chart.value) {
@@ -457,7 +402,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopPolling();
-  if (matrixAnimId) cancelAnimationFrame(matrixAnimId);
   if (myChart.value) myChart.value.dispose();
   if (myMiniChart.value) myMiniChart.value.dispose();
   document.removeEventListener('visibilitychange', handleVisibility);
@@ -472,8 +416,6 @@ function handleVisibility() {
 function handleResize() {
   myChart.value?.resize();
   myMiniChart.value?.resize();
-  const canvas = matrixCanvas.value;
-  if (canvas) { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
 }
 
 watch([showPrediction, showConfidence], () => {
@@ -486,69 +428,91 @@ watch([showPrediction, showConfidence], () => {
 /* === Base === */
 .market-page {
   width: 100%; min-height: 100vh;
-  background: #000; color: #00ff41;
-  font-family: 'Share Tech Mono', 'Courier New', monospace;
+  color: var(--ink, #edf4f7);
+  font-family: system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   position: relative; overflow-x: hidden;
-  padding: 20px; box-sizing: border-box;
+  padding: 24px; box-sizing: border-box;
+  max-width: 1240px;
 }
-.matrix-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-.scanlines {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;
-  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px);
-  animation: scanMove 8s linear infinite;
-}
-@keyframes scanMove { 0% { background-position: 0 0; } 100% { background-position: 0 100px; } }
 
-.hdr, .stats-strip, .kline-panel, .bottom-grid { position: relative; z-index: 2; }
-
-/* === Header === */
-.hdr {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 12px 20px; margin-bottom: 16px;
-  border: 1px solid rgba(0,255,65,0.2); border-radius: 8px;
-  background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+/* === 主读数 === */
+.mk-read {
+  display: flex; flex-wrap: wrap; align-items: flex-end;
+  gap: 8px 28px; margin-bottom: 20px;
 }
-.hdr-prompt { font-size: 16px; }
-.p-usr { color: #00ff41; } .p-at { color: #fff; } .p-host { color: #00ccff; }
-.p-sep { color: #666; } .p-cmd { color: #fff; } .p-cur { color: #00ff41; animation: blink 1s step-end infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-.hdr-meta { font-size: 12px; color: rgba(0,255,65,0.6); display: flex; align-items: center; gap: 6px; }
-.hm-dot { width: 8px; height: 8px; border-radius: 50%; background: #00ff41; display: inline-block; }
-.hm-dot.pulse { animation: pulse 1.5s ease-in-out infinite; }
-@keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
-
-/* === Stats Strip === */
-.stats-strip {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px;
+.mk-main { display: flex; align-items: baseline; gap: 12px; }
+.mk-label {
+  font-size: 12px; color: var(--muted, #88a1af);
 }
-.stat-card {
-  background: rgba(0,0,0,0.5); border: 1px solid rgba(0,255,65,0.15); border-radius: 8px;
-  padding: 14px 16px; text-align: center;
-  transition: border-color 0.3s;
+.mk-price {
+  font-size: 40px; line-height: 1.1; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: var(--ink, #edf4f7);
 }
-.stat-card:hover { border-color: rgba(0,255,65,0.4); }
-.sc-label { font-size: 11px; color: rgba(0,255,65,0.5); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; }
-.sc-value { font-size: 22px; font-weight: 700; color: #00ff41; transition: color 0.3s; }
-.sc-value.up { color: #00ff41; }
-.sc-value.down { color: #ff4444; }
-.sc-sub { font-size: 10px; color: rgba(255,255,255,0.3); margin-top: 4px; }
+.mk-changewrap { display: flex; align-items: baseline; gap: 8px; }
+.mk-change {
+  font-size: 20px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.mk-prev {
+  font-size: 12px; color: var(--muted, #88a1af);
+  font-variant-numeric: tabular-nums;
+}
+.mk-side {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  gap: 6px 20px; margin-left: auto;
+}
+.mk-side-item { display: flex; align-items: baseline; gap: 6px; }
+.mk-side-k { font-size: 12px; color: var(--muted, #88a1af); }
+.mk-side-v {
+  font-size: 14px; font-weight: 600; color: var(--ink, #edf4f7);
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.mk-price.up, .mk-change.up { color: var(--accent, #72dfb1); }
+.mk-price.down, .mk-change.down { color: var(--danger, #ff8f91); }
 
 /* === K-line Panel === */
 .kline-panel {
-  background: rgba(0,0,0,0.5); border: 1px solid rgba(0,255,65,0.2); border-radius: 8px;
+  background: var(--surface, #151d25);
+  border: 1px solid var(--control-line, #698391); border-radius: 12px;
   padding: 16px; margin-bottom: 16px;
 }
-.kline-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.kh-title { color: #00ff41; font-size: 18px; font-weight: 700; font-family: 'Share Tech Mono', monospace; }
-.kline-controls { display: flex; gap: 20px; align-items: center; }
-.switch-container { display: flex; align-items: center; gap: 8px; color: rgba(0,255,65,0.7); font-size: 13px; }
-.switch { position: relative; display: inline-block; width: 40px; height: 20px; }
-.switch input { opacity: 0; width: 0; height: 0; }
-.slider { position: absolute; cursor: pointer; inset: 0; background-color: #333; transition: .3s; }
-.slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: #fff; transition: .3s; }
-input:checked + .slider { background-color: #00ff41; }
-input:disabled + .slider { background-color: #222; cursor: not-allowed; }
-input:checked + .slider:before { transform: translateX(20px); }
+.kline-head {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 8px 16px; flex-wrap: wrap; margin-bottom: 8px;
+}
+.kh-title {
+  margin: 0; color: var(--ink, #edf4f7); font-size: 18px; font-weight: 700;
+}
+.kline-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.switch {
+  position: relative; display: inline-flex; align-items: center; gap: 10px;
+  min-height: 44px; min-width: 44px; padding: 0 4px; cursor: pointer;
+  color: var(--secondary, #adbdca); font-size: 14px;
+}
+.switch input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; margin: 0; cursor: pointer;
+}
+.switch input:disabled { cursor: not-allowed; }
+.slider {
+  position: relative; flex-shrink: 0; width: 40px; height: 20px;
+  background-color: var(--raised, #1c2933); border: 1px solid var(--control-line, #698391);
+  border-radius: 20px; transition: background-color 0.15s; box-sizing: border-box;
+}
+.slider:before {
+  position: absolute; content: ""; height: 14px; width: 14px; left: 2px; top: 2px;
+  background-color: var(--secondary, #adbdca); border-radius: 50%; transition: transform 0.15s;
+}
+input:checked + .slider { background-color: var(--accent, #72dfb1); border-color: var(--accent, #72dfb1); }
+input:checked + .slider:before { transform: translateX(20px); background-color: var(--bg, #0f151b); }
+input:disabled + .slider { background-color: var(--raised, #1c2933); border-color: var(--control-line, #698391); opacity: 0.5; cursor: not-allowed; }
+.switch input:focus-visible + .slider {
+  outline: 2px solid var(--focus, #72dfb1); outline-offset: 2px;
+}
 .slider.round { border-radius: 20px; }
 .slider.round:before { border-radius: 50%; }
 .chart { width: 100%; height: 420px; }
@@ -558,43 +522,45 @@ input:checked + .slider:before { transform: translateX(20px); }
   display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 12px;
 }
 .panel-card {
-  background: rgba(0,0,0,0.5); border: 1px solid rgba(0,255,65,0.15); border-radius: 8px;
+  background: var(--surface, #151d25); border: 1px solid var(--control-line, #698391); border-radius: 12px;
   padding: 16px; display: flex; flex-direction: column;
 }
 .pc-hd {
-  font-size: 13px; color: #00ff41; margin-bottom: 12px;
-  padding-bottom: 8px; border-bottom: 1px solid rgba(0,255,65,0.1);
-  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--ink, #edf4f7); margin-bottom: 12px;
+  padding-bottom: 8px; border-bottom: 1px solid var(--control-line, #698391);
+  display: flex; align-items: center; gap: 8px; font-weight: 600;
 }
-.pc-dot { width: 6px; height: 6px; border-radius: 50%; background: #00ff41; display: inline-block; }
-.analysis-date { margin-left: auto; font-size: 11px; color: rgba(0,255,65,0.4); }
+.pc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #72dfb1); display: inline-block; }
+.analysis-date { margin-left: auto; font-size: 11px; color: var(--muted, #88a1af); font-weight: 400; }
 .mini-chart { width: 100%; height: 120px; flex: 1; }
 
 /* Analysis card */
 .analysis-body { flex: 1; overflow-y: auto; }
-.analysis-text { font-size: 13px; line-height: 1.8; color: rgba(255,255,255,0.8); }
-.analysis-text :deep(h1), .analysis-text :deep(h2), .analysis-text :deep(h3) { color: #00ff41; font-size: 14px; margin: 8px 0 4px; }
+.analysis-text { font-size: 13px; line-height: 1.8; color: var(--secondary, #adbdca); }
+.analysis-text :deep(h1), .analysis-text :deep(h2), .analysis-text :deep(h3) { color: var(--ink, #edf4f7); font-size: 14px; margin: 8px 0 4px; }
 .analysis-text :deep(p) { margin: 4px 0; }
-.analysis-text :deep(strong) { color: #00ff41; }
-.analysis-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; color: rgba(0,255,65,0.3); gap: 8px; }
+.analysis-text :deep(strong) { color: var(--ink, #edf4f7); }
+.analysis-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; color: var(--muted, #88a1af); gap: 8px; }
 .empty-icon { font-size: 32px; opacity: 0.5; }
 
 /* Data metrics */
 .data-rows { display: flex; flex-direction: column; gap: 8px; }
-.dr { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(0,255,65,0.06); }
+.dr { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--control-line, #698391); }
 .dr:last-child { border-bottom: none; }
-.dr-k { color: rgba(0,255,65,0.5); font-size: 12px; }
-.dr-v { color: rgba(255,255,255,0.8); font-size: 13px; font-weight: 600; }
-.dr-v.up { color: #00ff41; }
-.dr-v.down { color: #ff4444; }
+.dr-k { color: var(--muted, #88a1af); font-size: 12px; }
+.dr-v { color: var(--ink, #edf4f7); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dr-v.up { color: var(--accent, #72dfb1); }
+.dr-v.down { color: var(--danger, #ff8f91); }
 
 /* === Responsive === */
 @media (max-width: 900px) {
-  .stats-strip { grid-template-columns: repeat(3, 1fr); }
+  .market-page { padding: 16px; }
   .bottom-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
-  .stats-strip { grid-template-columns: repeat(2, 1fr); }
+  .kline-head { flex-direction: column; align-items: flex-start; }
+  .kline-controls { width: 100%; }
   .chart { height: 300px; }
+  .mk-side { margin-left: 0; }
 }
 </style>

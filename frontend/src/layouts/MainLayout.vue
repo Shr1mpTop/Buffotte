@@ -23,39 +23,50 @@ export default {
 </script>
 
 <style scoped>
+/* 布局尺寸同源：侧栏宽 / 折叠宽 / 顶栏高由这里统一定义 */
 .main-layout {
+  --sb-w: 220px;
+  --sb-mini: 56px;
+  --topbar-h: 52px;
   display: flex;
   min-height: 100vh;
-  background: #000;
-  overflow: hidden;
+  background: var(--bg);
 }
 
+/* 唯一主滚动区仍是 .content-area（NewsView 等依赖其 scroll 事件） */
 .content-area {
   flex: 1;
-  padding: 0;
-  margin: 0 0 0 220px;
+  margin: 0 0 0 var(--sb-w);
   height: 100vh;
   overflow-y: auto;
   overflow-x: hidden;
-  background: #000;
-  transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
-  &::-webkit-scrollbar { width: 6px; }
-  &::-webkit-scrollbar-track { background: #0a0e0a; }
-  &::-webkit-scrollbar-thumb {
-    background: rgba(0, 255, 127, 0.3);
-    border-radius: 3px;
-    &:hover { background: #00ff7f; box-shadow: 0 0 8px rgba(0, 255, 127, 0.6); }
-  }
+  background: var(--bg);
+  transition: margin-left 0.15s ease-out;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 255, 127, 0.3) #0a0e0a;
+  scrollbar-color: var(--control-line) transparent;
+}
+
+.content-area::-webkit-scrollbar {
+  width: 6px;
+}
+.content-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+.content-area::-webkit-scrollbar-thumb {
+  background: var(--control-line);
+  border-radius: 3px;
 }
 
 .content-area.collapsed {
-  margin-left: 56px;
+  margin-left: var(--sb-mini);
 }
 
 @media (max-width: 900px) {
-  .content-area { margin-left: 56px !important; }
+  /* 窄屏取消常驻左栏；顶栏覆盖区域用 padding 让位 */
+  .content-area,
+  .content-area.collapsed {
+    margin-left: 0;
+    padding-top: var(--topbar-h);
+  }
 }
 </style>

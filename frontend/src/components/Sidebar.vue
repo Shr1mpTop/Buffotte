@@ -1,60 +1,104 @@
 <template>
-  <div ref="sidebarEl" class="sidebar" :class="{ collapsed }">
-    <!-- Matrix rain canvas -->
-    <canvas ref="matrixCanvas" class="matrix-bg" aria-hidden="true"></canvas>
-    <!-- Scanlines overlay -->
-    <div class="scanlines" aria-hidden="true"></div>
-
-    <!-- Toggle button -->
-    <button class="toggle-btn" @click="collapsed = !collapsed" :title="collapsed ? '展开' : '折叠'">
-      <span class="toggle-icon" :class="{ rotated: collapsed }">◁</span>
-    </button>
-
-    <!-- Header -->
-    <div class="sidebar-header">
-      <div class="logo-row">
-        <span class="pc-dot"></span>
-        <span class="logo">BUFFOTTE</span>
-      </div>
-      <div class="subtitle" v-if="!collapsed">root@console:~# <span class="p-cur">█</span></div>
-    </div>
-
-    <!-- Navigation -->
-    <nav class="sidebar-nav">
-      <router-link
-        v-for="(item, idx) in navItems"
-        :key="item.to"
-        :to="item.to"
-        class="nav-item"
-        :class="{ active: $route.path === item.to }"
-        :title="collapsed ? item.label : ''"
-        :ref="(el) => setNavRef(el, idx)"
+  <div ref="sidebarEl" class="nav-root" :class="{ collapsed, 'mobile-open': mobileOpen }">
+    <!-- 桌面侧栏（≤900 隐藏，由顶栏与内联菜单替代） -->
+    <aside class="sidebar">
+      <button
+        class="toggle-btn"
+        @click="collapsed = !collapsed"
+        :title="collapsed ? '展开' : '折叠'"
+        :aria-label="collapsed ? '展开侧栏' : '折叠侧栏'"
+        :aria-expanded="String(!collapsed)"
+        aria-controls="sidebar-nav"
       >
-        <span class="nav-icon">{{ item.icon }}</span>
-        <span class="nav-text" v-if="!collapsed">{{ item.label }}</span>
-      </router-link>
-    </nav>
-
-    <!-- Footer -->
-    <div class="sidebar-footer">
-      <template v-if="!collapsed">
-        <div class="user-info" v-if="user">
-          <div class="ui-row"><span class="ui-k">▸</span><span class="ui-v">{{ user.username }}</span></div>
-          <div class="ui-row"><span class="ui-k">●</span><span class="ui-v ui-dim">{{ sessionTime }}</span></div>
-        </div>
-      </template>
-      <button class="logout-btn" @click="logout" :title="collapsed ? '登出' : ''">
-        <span class="logout-icon">◁</span>
-        <span class="nav-text" v-if="!collapsed">登出</span>
+        <svg class="toggle-icon" :class="{ rotated: collapsed }" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4.5 L6.5 10 L12 15.5" /></svg>
       </button>
+
+      <div class="sidebar-header">
+        <div class="logo-row">
+          <span class="logo">BUFFOTTE</span>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav" aria-label="页面导航">
+        <router-link
+          v-for="(item, idx) in navItems"
+          :key="item.to"
+          :to="item.to"
+          class="nav-item"
+          :class="{ active: isActive(item) }"
+          :title="collapsed ? item.label : ''"
+          :aria-current="isActive(item) ? 'page' : undefined"
+          :ref="(el) => setNavRef(el, idx)"
+        >
+          <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path :d="icons[item.icon]" /></svg>
+          <span class="nav-text" v-if="!collapsed">{{ item.label }}</span>
+        </router-link>
+      </nav>
+
+      <div class="sidebar-footer">
+        <template v-if="!collapsed">
+          <div class="user-info" v-if="user">
+            <div class="ui-row"><span class="ui-v">{{ user.username }}</span></div>
+            <div class="ui-row"><span class="ui-v ui-dim">已连接 {{ sessionTime }}</span></div>
+          </div>
+        </template>
+        <button class="logout-btn" @click="logout" :title="collapsed ? '登出' : ''">
+          <svg class="logout-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3.5 H4 V16.5 H7.5 M11 6.5 L14.5 10 L11 13.5 M14.5 10 H6.5" /></svg>
+          <span class="nav-text" v-if="!collapsed">登出</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 移动端顶栏：菜单按钮 + 当前页名 -->
+    <header class="mobile-bar">
+      <button
+        ref="menuBtn"
+        class="menu-btn"
+        @click="toggleMobileMenu"
+        @keydown="onMenuKeydown"
+        :aria-expanded="String(mobileOpen)"
+        aria-controls="mobile-menu"
+        :aria-label="mobileOpen ? '关闭菜单' : '打开菜单'"
+      >
+        <svg class="menu-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5 H16.5 M3.5 10 H16.5 M3.5 14.5 H16.5" /></svg>
+        <span>菜单</span>
+      </button>
+      <span ref="currentPageEl" class="current-page" tabindex="-1">{{ currentLabel }}</span>
+      <span class="bar-brand" aria-hidden="true">BUFFOTTE</span>
+    </header>
+
+    <!-- 移动端内联菜单：两列七个文字入口，底部独立退出 -->
+    <div id="mobile-menu" v-show="mobileOpen" class="mobile-menu" @keydown="onMenuKeydown">
+      <nav class="mobile-nav" aria-label="页面导航">
+        <router-link
+          v-for="item in navItems"
+          :key="item.to"
+          :to="item.to"
+          class="nav-item"
+          :class="{ active: isActive(item) }"
+          :aria-current="isActive(item) ? 'page' : undefined"
+        >
+          <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path :d="icons[item.icon]" /></svg>
+          <span class="nav-text">{{ item.label }}</span>
+        </router-link>
+      </nav>
+      <div class="mobile-foot">
+        <div class="user-info" v-if="user">
+          <span class="ui-v">{{ user.username }}</span>
+          <span class="ui-v ui-dim">已连接 {{ sessionTime }}</span>
+        </div>
+        <button class="logout-btn" @click="logout">
+          <svg class="logout-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3.5 H4 V16.5 H7.5 M11 6.5 L14.5 10 L11 13.5 M14.5 10 H6.5" /></svg>
+          <span class="nav-text">退出登录</span>
+        </button>
+      </div>
     </div>
   </div>
 </template>
 
 <script>
-import { ref, reactive, onMounted, onUnmounted, watch } from 'vue';
+import { ref, reactive, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import gsap from 'gsap';
 
 export default {
   name: 'Sidebar',
@@ -63,21 +107,37 @@ export default {
     const router = useRouter();
     const route = useRoute();
     const sidebarEl = ref(null);
-    const matrixCanvas = ref(null);
     const navRefs = reactive({});
     const collapsed = ref(false);
+    const mobileOpen = ref(false);
+    const menuBtn = ref(null);
+    const currentPageEl = ref(null);
     const user = ref(JSON.parse(localStorage.getItem('user')));
     const sessionTime = ref('00:00:00');
 
     const navItems = [
-      { to: '/dashboard', icon: '▸', label: '首页' },
-      { to: '/kline',     icon: '◆', label: '市场' },
-      { to: '/items',     icon: '◈', label: '饰品' },
-      { to: '/news',      icon: '◎', label: '资讯' },
-      { to: '/skins',     icon: '★', label: '热点' },
-      { to: '/tracking',  icon: '◉', label: '追踪' },
-      { to: '/trade-notes', icon: '✎', label: '账本' },
+      { to: '/dashboard', icon: 'home',     label: '首页' },
+      { to: '/kline',     icon: 'market',   label: '市场' },
+      { to: '/items',     icon: 'items',    label: '饰品' },
+      { to: '/news',      icon: 'news',     label: '资讯' },
+      { to: '/skins',     icon: 'skins',    label: '热点' },
+      { to: '/tracking',  icon: 'tracking', label: '追踪' },
+      { to: '/trade-notes', icon: 'ledger', label: '账本' },
     ];
+
+    // 功能图标：18–20px、约 1.7px 线宽、currentColor，装饰语义不进读屏树
+    const icons = {
+      home: 'M4 9.5 L10 4 L16 9.5 M5.5 8.5 V16 H8.5 V11.5 H11.5 V16 H14.5 V8.5',
+      market: 'M3.5 16.5 H16.5 M4.5 13.5 L8.5 8.5 L11 11 L14.5 5.5 M11.5 5.5 H14.5 V8.5',
+      items: 'M10 3.5 L16 6.75 V13.25 L10 16.5 L4 13.25 V6.75 Z M4 6.75 L10 10 L16 6.75 M10 10 V16.5',
+      news: 'M6 3.5 H12.5 L14.5 5.5 V16.5 H6 Z M14.5 5.5 H12.5 V3.5 M8 8 H12.5 M8 10.5 H12.5 M8 13 H10.5',
+      skins: 'M10 3 L11.8 7.3 L16.5 7.8 L13 11 L14 15.7 L10 13.3 L6 15.7 L7 11 L3.5 7.8 L8.2 7.3 Z',
+      tracking: 'M10 2.75 V6.25 M10 13.75 V17.25 M2.75 10 H6.25 M13.75 10 H17.25 M13.5 10 A3.5 3.5 0 1 1 6.5 10 A3.5 3.5 0 1 1 13.5 10',
+      ledger: 'M4.5 4.5 A1.5 1.5 0 0 1 6 3 H15.5 V15.5 H6 A1.5 1.5 0 0 0 4.5 17 Z M4.5 17 A1.5 1.5 0 0 1 6 15.5 H15.5 M7.5 7 H12',
+    };
+
+    const isActive = (item) => route.path === item.to || (item.to === '/dashboard' && route.path === '/home');
+    const currentLabel = computed(() => navItems.find(isActive)?.label || 'BUFFOTTE');
 
     const setNavRef = (el, idx) => {
       const target = el?.$el || el;
@@ -100,66 +160,29 @@ export default {
       ].join(':');
     };
 
-    // --- Matrix rain (mini) ---
-    let _raf = null;
-    let _matrixCleanup = null;
-    const initMatrix = () => {
-      const c = matrixCanvas.value;
-      if (!c) return;
-      const ctx = c.getContext('2d');
-      const FS = 11;
-      const JP = 'ｦｱｲｳｴｵｶｷｸｹ01234567ABCDEF@#$%';
-      let cols, drops;
-      const resize = () => {
-        c.width = 220;
-        c.height = window.innerHeight;
-        cols = Math.ceil(c.width / FS);
-        drops = Array.from({ length: cols }, () => -(Math.random() * (c.height / FS)));
-      };
-      resize();
-      window.addEventListener('resize', resize);
-      const draw = () => {
-        ctx.fillStyle = 'rgba(0,0,0,0.06)';
-        ctx.fillRect(0, 0, c.width, c.height);
-        ctx.font = `${FS}px monospace`;
-        for (let i = 0; i < cols; i++) {
-          const ch = JP[Math.floor(Math.random() * JP.length)];
-          const y = drops[i] * FS;
-          ctx.fillStyle = drops[i] < 2
-            ? 'rgba(200,255,200,0.5)'
-            : `rgba(0,255,65,${Math.random() * 0.1 + 0.02})`;
-          ctx.fillText(ch, i * FS, y);
-          if (y > c.height && Math.random() > 0.975) drops[i] = 0;
-          drops[i] += 0.25;
-        }
-        _raf = requestAnimationFrame(draw);
-      };
-      draw();
-      _matrixCleanup = () => {
-        window.removeEventListener('resize', resize);
-        if (_raf) cancelAnimationFrame(_raf);
-      };
-    };
-
-    // --- GSAP entrance ---
-    const initGSAP = () => {
-      if (!sidebarEl.value) return;
-      gsap.fromTo(sidebarEl.value,
-        { opacity: 0, x: -40 },
-        { opacity: 1, x: 0, duration: 0.5, ease: 'power2.out' }
-      );
-      const items = Object.values(navRefs).filter((el) => el?.nodeType === 1);
-      if (items.length) {
-        gsap.fromTo(items,
-          { opacity: 0, x: -16 },
-          { opacity: 1, x: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', delay: 0.25 }
-        );
-      }
-    };
-
     // --- Collapse sync ---
     watch(collapsed, (val) => {
       emit('collapse-change', val);
+    });
+
+    // --- 移动端菜单（替代窄屏字符栏；与桌面折叠互不覆写） ---
+    const mobileMq = window.matchMedia('(max-width: 900px)');
+    const onMobileMq = (e) => { if (!e.matches) mobileOpen.value = false; };
+    const toggleMobileMenu = () => { mobileOpen.value = !mobileOpen.value; };
+    const closeMobileMenu = () => { mobileOpen.value = false; };
+    const onMenuKeydown = (e) => {
+      if (e.key === 'Escape' && mobileOpen.value) {
+        mobileOpen.value = false;
+        nextTick(() => menuBtn.value?.focus());
+      }
+    };
+
+    // 路由变化即收起菜单，焦点交给顶栏当前页名
+    watch(() => route.path, () => {
+      if (mobileOpen.value) {
+        mobileOpen.value = false;
+        nextTick(() => currentPageEl.value?.focus());
+      }
     });
 
     // --- Logout ---
@@ -169,303 +192,350 @@ export default {
     };
 
     onMounted(() => {
-      initMatrix();
-      initGSAP();
+      mobileMq.addEventListener('change', onMobileMq);
       _timer = setInterval(tick, 1000);
       tick();
     });
 
     onUnmounted(() => {
-      if (_matrixCleanup) _matrixCleanup();
+      mobileMq.removeEventListener('change', onMobileMq);
       if (_timer) clearInterval(_timer);
     });
 
     return {
-      sidebarEl, matrixCanvas, navRefs, collapsed,
-      user, sessionTime, navItems, setNavRef, logout,
+      sidebarEl, navRefs, collapsed, mobileOpen, menuBtn, currentPageEl,
+      user, sessionTime, navItems, icons, setNavRef, logout,
+      isActive, currentLabel, toggleMobileMenu, closeMobileMenu, onMenuKeydown,
     };
   },
 };
 </script>
 
 <style scoped>
+/* ── 桌面侧栏 ─────────────────────────────────
+   宽度来源：MainLayout 的 --sb-w / --sb-mini（侧栏宽与内容边距同源） */
 .sidebar {
-  --sb-width: 220px;
-  --sb-mini: 56px;
-  width: var(--sb-width);
+  width: var(--sb-w);
   height: 100vh;
-  background: rgba(0, 0, 0, 0.92);
-  border-right: 1px solid rgba(0, 255, 65, 0.15);
+  background: var(--surface);
+  border-right: 1px solid var(--control-line);
   display: flex;
   flex-direction: column;
   position: fixed;
   left: 0;
   top: 0;
   z-index: 100;
-  font-family: 'Share Tech Mono', 'Source Code Pro', monospace;
-  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: width 0.15s ease-out;
   overflow: hidden;
 }
 .sidebar.collapsed {
   width: var(--sb-mini);
 }
 
-/* Matrix canvas */
-.matrix-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.2;
-}
-
-/* Scanlines */
-.scanlines {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    0deg, transparent, transparent 2px,
-    rgba(0, 0, 0, 0.04) 2px, rgba(0, 0, 0, 0.04) 4px
-  );
-  animation: scanmove 12s linear infinite;
-}
-@keyframes scanmove {
-  from { background-position: 0 0; }
-  to { background-position: 0 100vh; }
-}
-
-/* Toggle button */
+/* 折叠按钮 44px 可命中 */
 .toggle-btn {
   position: absolute;
-  top: 12px;
-  right: 8px;
+  top: 10px;
+  right: 6px;
   z-index: 10;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 255, 65, 0.06);
-  border: 1px solid rgba(0, 255, 65, 0.2);
-  border-radius: 4px;
-  color: rgba(0, 255, 65, 0.6);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--secondary);
   cursor: pointer;
-  font-size: 14px;
-  transition: all 0.2s;
+  font-family: inherit;
+  transition: background 0.12s ease-out, color 0.12s ease-out;
 }
 .toggle-btn:hover {
-  background: rgba(0, 255, 65, 0.12);
-  border-color: rgba(0, 255, 65, 0.4);
-  color: var(--primary-green);
+  background: var(--raised);
+  color: var(--ink);
+}
+.toggle-btn:active {
+  background: var(--tap);
 }
 .toggle-icon {
-  display: inline-block;
-  transition: transform 0.3s;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease-out;
 }
 .toggle-icon.rotated {
   transform: rotate(180deg);
 }
 
-/* Header */
+/* 头部：仅品牌字标 */
 .sidebar-header {
   position: relative;
-  z-index: 2;
-  padding: 28px 20px 18px;
-  border-bottom: 1px solid rgba(0, 255, 65, 0.1);
+  padding: 26px 20px 16px;
+  border-bottom: 1px solid var(--control-line);
 }
 .collapsed .sidebar-header {
-  padding: 28px 8px 18px;
-}
-.logo-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  padding: 26px 6px 16px;
 }
 .logo {
-  color: var(--primary-green);
-  font-size: 18px;
+  color: var(--ink);
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: 2px;
-  text-shadow: 0 0 10px rgba(0, 255, 65, 0.5), 0 0 20px rgba(0, 255, 65, 0.2);
+  letter-spacing: 0.14em;
   white-space: nowrap;
-  overflow: hidden;
-  transition: opacity 0.3s;
 }
 .collapsed .logo {
-  font-size: 11px;
-  letter-spacing: 0;
-  opacity: 0.8;
-}
-.subtitle {
-  color: rgba(0, 255, 65, 0.4);
-  font-size: 11px;
-  margin-top: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.p-cur {
-  animation: blink 1s step-end infinite;
-}
-@keyframes blink { 50% { opacity: 0; } }
-
-/* pc-dot (shared with other pages) */
-.pc-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--primary-green);
-  box-shadow: 0 0 6px var(--primary-green);
-  flex-shrink: 0;
+  display: none;
 }
 
-/* Navigation */
+/* 导航 */
 .sidebar-nav {
-  position: relative;
-  z-index: 2;
   flex: 1;
   padding: 12px 0;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-line) transparent;
 }
-.sidebar-nav::-webkit-scrollbar { width: 3px; }
-.sidebar-nav::-webkit-scrollbar-track { background: transparent; }
-.sidebar-nav::-webkit-scrollbar-thumb { background: rgba(0, 255, 65, 0.2); border-radius: 2px; }
-
 .nav-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 20px;
-  color: rgba(0, 255, 65, 0.5);
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 20px;
+  color: var(--secondary);
   text-decoration: none;
-  transition: all 0.25s;
   border-left: 2px solid transparent;
   white-space: nowrap;
-  overflow: hidden;
+  transition: background 0.12s ease-out, color 0.12s ease-out;
+}
+.nav-item:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+.nav-item:active {
+  background: var(--tap);
+}
+.nav-item.active {
+  color: var(--accent);
+  background: var(--raised);
+  border-left-color: var(--accent);
+  font-weight: 600;
+}
+.nav-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nav-text {
+  font-size: 14px;
 }
 .collapsed .nav-item {
-  padding: 11px 0;
+  padding: 10px 0;
   justify-content: center;
   gap: 0;
 }
-
-.nav-icon {
-  font-size: 14px;
-  width: 20px;
-  text-align: center;
-  flex-shrink: 0;
-  transition: color 0.25s, text-shadow 0.25s;
-}
-.collapsed .nav-icon {
-  width: auto;
-  font-size: 16px;
+.collapsed .nav-text {
+  display: none;
 }
 
-.nav-text {
-  font-size: 13px;
-  transition: opacity 0.2s;
-}
-
-/* Hover */
-.nav-item:hover {
-  color: var(--primary-green);
-  background: rgba(0, 255, 65, 0.05);
-  border-left-color: rgba(0, 255, 65, 0.3);
-}
-.nav-item:hover .nav-icon { text-shadow: 0 0 8px rgba(0, 255, 65, 0.6); }
-
-/* Active */
-.nav-item.active {
-  color: var(--primary-green);
-  background: rgba(0, 255, 65, 0.08);
-  border-left-color: var(--primary-green);
-  font-weight: 600;
-}
-.nav-item.active .nav-icon {
-  text-shadow: 0 0 12px rgba(0, 255, 65, 0.8);
-}
-.nav-item.active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--primary-green);
-  box-shadow: 0 0 10px var(--primary-green);
-}
-
-/* Footer */
+/* 底部：用户与退出 */
 .sidebar-footer {
-  position: relative;
-  z-index: 2;
   padding: 12px 16px;
-  border-top: 1px solid rgba(0, 255, 65, 0.1);
+  border-top: 1px solid var(--control-line);
 }
 .collapsed .sidebar-footer {
-  padding: 12px 8px;
+  padding: 12px 6px;
 }
-
 .user-info {
-  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
   margin-bottom: 8px;
-  background: rgba(0, 255, 65, 0.03);
-  border: 1px solid rgba(0, 255, 65, 0.08);
-  border-radius: 4px;
+  background: var(--raised);
+  border-radius: 8px;
 }
 .ui-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  line-height: 1.8;
+  font-size: 12px;
+  color: var(--ink);
 }
-.ui-k { color: rgba(0, 255, 65, 0.4); }
-.ui-v { color: var(--primary-green); }
-.ui-dim { color: rgba(0, 255, 65, 0.4); }
-
+.ui-v {
+  color: var(--ink);
+}
+.ui-dim {
+  color: var(--muted);
+  font-size: 11px;
+}
 .logout-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
+  min-height: 44px;
   padding: 10px 14px;
   background: transparent;
-  border: 1px solid rgba(255, 80, 80, 0.2);
-  color: rgba(255, 80, 80, 0.6);
+  border: 1px solid var(--control-line);
+  color: var(--danger);
   cursor: pointer;
-  border-radius: 4px;
-  transition: all 0.25s;
-  font-family: 'Share Tech Mono', monospace;
-  font-size: 12px;
+  border-radius: 8px;
+  transition: background 0.12s ease-out;
+  font-family: inherit;
+  font-size: 13px;
   white-space: nowrap;
-  overflow: hidden;
 }
 .logout-btn:hover {
-  background: rgba(255, 80, 80, 0.08);
-  border-color: rgba(255, 80, 80, 0.5);
-  color: #ff5050;
+  background: rgb(255 143 145 / 10%);
 }
 .logout-icon {
-  font-size: 13px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.collapsed .logout-btn {
+  padding: 10px 0;
+}
+.collapsed .logout-btn .nav-text {
+  display: none;
 }
 
-/* Responsive */
+/* ── 移动端顶栏与内联菜单 ─────────────────── */
+.mobile-bar {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--topbar-h);
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--control-line);
+  z-index: 200;
+}
+.menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease-out;
+}
+.menu-btn:hover {
+  background: var(--raised);
+}
+.menu-btn:active {
+  background: var(--tap);
+}
+.menu-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.current-page {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-brand {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.mobile-menu {
+  position: fixed;
+  top: var(--topbar-h);
+  left: 0;
+  right: 0;
+  max-height: calc(100vh - var(--topbar-h));
+  max-height: calc(100dvh - var(--topbar-h));
+  overflow-y: auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--control-line);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 28%);
+  z-index: 190;
+  padding: 12px 16px 16px;
+}
+.mobile-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.mobile-nav .nav-item {
+  border: 1px solid var(--control-line);
+  border-left-width: 2px;
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.mobile-nav .nav-item.active {
+  border-left-color: var(--accent);
+}
+.mobile-foot {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--control-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mobile-foot .user-info {
+  margin: 0;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.mobile-foot .logout-btn {
+  width: 100%;
+}
+
 @media (max-width: 900px) {
-  .sidebar { width: var(--sb-mini); }
-  .sidebar .nav-text,
-  .sidebar .subtitle,
-  .sidebar .logo,
-  .sidebar .user-info { display: none; }
-  .sidebar .nav-item { padding: 11px 0; justify-content: center; gap: 0; }
-  .sidebar .sidebar-header { padding: 28px 8px 18px; }
-  .sidebar .sidebar-footer { padding: 12px 8px; }
-  .sidebar .toggle-btn { display: none; }
+  .sidebar {
+    display: none;
+  }
+  .mobile-bar {
+    display: flex;
+  }
+}
+@media (min-width: 901px) {
+  .mobile-bar,
+  .mobile-menu {
+    display: none !important;
+  }
 }
 </style>
