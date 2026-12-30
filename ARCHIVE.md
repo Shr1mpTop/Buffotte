@@ -67,3 +67,11 @@ npm run build        # vite build → dist/
 
 - 手机 supervisord 程序：`mariadb` / `buffotte` / `bufftracker` / `nginx-buffotte`（conf：`/etc/supervisor/conf.d/buffotte-stack.conf`）；采集入口为 buff-tracker collector v2.2（:8001，快照 02/08/14/20:10、SteamDT 批量 08:10、指数结算 23:50、周一 base 同步）。
 - 后端 `.env` 在手机 `/root/Buffotte/.env`（密钥未动）。
+
+## 10. GitHub 远端状态与本地保存（归档时点实测）
+
+- **GitHub 远端仓库 `Shr1mpTop/Buffotte` 已由 owner 于 2026-11-18 归档为 read-only**（仓库页横幅原文：`This repository was archived by the owner on Nov 18, 2026. It is now read-only.`）。因此本次归档的源码提交**无法推送**：`git push origin main` 返回 `remote: This repository was archived so it is read-only.` + `fatal: ... 403`（远端停留在 `dbc7c28`）。
+- 最新源码（merge-02）在本地保存于：
+  - 本仓库本地 commit（main 分支，见 `git log`，本次归档提交及其补记）；
+  - git bundle 完整备份：`E:\github\.frontend-taste\stage-6\evidence\buffotte-archive\buffotte-main-*.bundle`（含完整历史，`git clone <bundle>` 或 `git fetch <bundle> main` 可恢复）。
+- `gh` CLI token 已失效（HTTP 401 Bad credentials），无法做任何远端仓库操作；远端归档/解除归档均为 owner 决定，本次归档不绕过、不改动远端状态。
